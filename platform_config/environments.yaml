@@ -1,0 +1,67 @@
+# ==============================================================================
+# Environment Control Plane (dev & prod)
+# ==============================================================================
+# FinOps & Enterprise Toggles:
+#   - Initially BOTH dev & prod have all standby-cost toggles set to FALSE (~0 INR/mo).
+#   - To demo Enterprise / Bank Network Isolation in prod, flip:
+#       no_public_ip: true
+#       enable_nat_gateway: true
+#       enable_private_link: true
+#     raise a PR -> Manager approves -> terraform apply -> flip back to false when done.
+# ==============================================================================
+
+environments:
+  dev:
+    location: eastus
+    resource_group_name: rg-dbx-platform-dev
+    workspace_name: dbx-platform-dev
+    sku: premium                        # Use 'enterprise' if testing CMK / Compliance Profile
+    vnet_cidr: "10.10.0.0/16"
+    public_subnet_cidr: "10.10.1.0/24"
+    private_subnet_cidr: "10.10.2.0/24"
+    private_link_subnet_cidr: "10.10.3.0/24"
+
+    # --- FinOps / Enterprise Bank Network (No NAT Gateway) ---
+    no_public_ip: true                  # NPIP / Private VNet IPs only (0 INR standby)
+    enable_private_link: false          # true = Private Endpoints + public_network_access=false
+    enable_ncc: false                   # true = Serverless NCC + Managed Private Endpoint (for Enterprise demo)
+    hub_firewall_private_ip: ""         # Optional: Hub Azure Firewall IP for 0.0.0.0/0 UDR
+
+    # --- Compute & FinOps Guardrails (East US Pay-As-You-Go: D4ds_v4 = 10 cores) ---
+    default_node_type: Standard_D4ds_v4
+    auto_termination_minutes: 10
+    allow_cluster_create: false         # Enforce Job/Serverless compute; block ad-hoc clusters
+
+    # --- Observability & Budget ---
+    enable_prometheus_grafana: false    # true = On-demand ACI Prometheus + Grafana stack
+    monthly_budget_usd: 25
+    budget_alert_emails:
+      - platform-admins@example.com
+
+  prod:
+    location: eastus
+    resource_group_name: rg-dbx-platform-prod
+    workspace_name: dbx-platform-prod
+    sku: premium
+    vnet_cidr: "10.20.0.0/16"
+    public_subnet_cidr: "10.20.1.0/24"
+    private_subnet_cidr: "10.20.2.0/24"
+    private_link_subnet_cidr: "10.20.3.0/24"
+
+    # --- FinOps / Enterprise Bank Network (No NAT Gateway) ---
+    no_public_ip: true
+    enable_private_link: false
+    enable_ncc: false
+    hub_firewall_private_ip: ""         # Set Hub Firewall private IP when peering to Hub VNet
+
+    # --- Compute & FinOps Guardrails ---
+    default_node_type: Standard_D4ds_v4
+    auto_termination_minutes: 10
+    allow_cluster_create: false
+
+    # --- Observability & Budget ---
+    enable_prometheus_grafana: false
+    monthly_budget_usd: 50
+    budget_alert_emails:
+      - platform-admins@example.com
+      - finops-alerts@example.com

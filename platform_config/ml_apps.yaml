@@ -1,0 +1,31 @@
+# ==============================================================================
+# ML Governance & Databricks Apps
+# ==============================================================================
+# Model Serving endpoints always enforce scale_to_zero_enabled = true (0 INR standby).
+# ==============================================================================
+
+ml_models:
+  - name: "churn_predictor"
+    catalog: "retail"
+    schema: "gold"
+    owner_group: "ml_engineers"
+    execute_groups:
+      - "data_engineers"
+      - "app_viewers"
+
+model_serving_endpoints:
+  - name: "retail-churn-serving"
+    scale_to_zero_enabled: true
+    workload_size: "Small"
+    served_models:
+      - model_name: "retail.gold.churn_predictor"
+        model_version: "1"
+
+databricks_apps:
+  - name: "retail-insights-app"
+    description: "Executive KPI & Churn Insights Databricks App"
+    viewer_groups:
+      - "app_viewers"
+      - "data_engineers"
+    environments:
+      - "prod"

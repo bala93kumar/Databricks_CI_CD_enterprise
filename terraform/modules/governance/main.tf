@@ -1,0 +1,101 @@
+locals {
+  # Flatten user-group memberships for databricks_group_member
+  user_group_pairs = flatten([
+    for u in var.users : [
+      for g in u.groups : {
+        key   = "${u.email}:${g}"
+        email = u.email
+        group = g
+      }
+    ]
+  ])
+
+  # Flatten project schemas (bronze, silver, gold)
+  project_schemas = flatten([
+    for proj_key, proj in var.projects : [
+      for schema_name in proj.schemas : {
+        key          = "${proj_key}.${schema_name}"
+        project_key  = proj_key
+        catalog_name = proj.catalog_name
+        schema_name  = schema_name
+      }
+    ]
+  ])
+}
+
+# ==============================================================================
+# 1. Workspace Groups & Entitlements (Group-Based RBAC)
+# ==============================================================================
+resource "databricks_group" "this" {
+  for_each              = var.groups
+  display_name          = each.key
+  workspace_access      = try(each.value.entitlements.workspace_access, true)
+  allow_cluster_create  = try(each.value.entitlements.allow_cluster_create, false)
+  databricks_sql_access = try(each.value.entitlements.databricks_sql_access, true)
+}
+
+# ==============================================================================
+# 2. Users & Group Memberships
+# ==============================================================================
+resource "databricks_user" "this" {
+  for_each     = { for u in var.users : u.email => u }
+  user_name    = each.value.email
+  display_name = each.value.display_name
+}
+
+resource "databricks_group_member" "this" {
+  for_each  = { for p in local.user_group_pairs : p.key => p }
+  group_id  = databricks_group.this[each.value.group].id
+  member_id = databricks_user.this[each.value.email].id
+}
+
+# ==============================================================================
+# 3. Unity Catalog Domain Catalogs, Medallion Schemas & Group Grants
+# ==============================================================================
+# Since dev and prod share 1 regional Metastore (eastus), each environment gets
+# its own isolated catalog (<domain>_dev / <domain>_prod) bound ONLY to its workspace.
+resource "databricks_catalog" "project" {
+  for_each       = var.metastore_id != "" ? var.projects : {}
+  name           = "${each.value.catalog_name}_${var.environment}"
+  comment        = "${each.value.description} (${var.environment})"
+  isolation_mode = "ISOLATED"
+}
+
+resource "databricks_workspace_binding" "project" {
+  for_each       = var.metastore_id != "" ? var.projects : {}
+  securable_name = databricks_catalog.project[each.key].name
+  workspace_id   = var.workspace_id
+}
+
+resource "databricks_schema" "medallion" {
+  for_each     = var.metastore_id != "" ? { for s in local.project_schemas : s.key => s } : {}
+  catalog_name = databricks_catalog.project[each.value.project_key].name
+  name         = each.value.schema_name
+  comment      = "${each.value.schema_name} layer for ${each.value.project_key}"
+}
+
+resource "databricks_grants" "catalog_grants" {
+  for_each = var.metastore_id != "" ? var.projects : {}
+  catalog  = databricks_catalog.project[each.key].name
+
+  # Owning Engineering Group
+  grant {
+    principal  = databricks_group.this[each.value.owner_group].display_name
+    privileges = ["USE_CATALOG", "CREATE_SCHEMA", "USE_SCHEMA", "CREATE_TABLE", "MODIFY", "SELECT"]
+  }
+
+  # Least-privilege CI/CD Pipeline SP
+  grant {
+    principal  = var.pipeline_sp_ids[each.key]
+    privileges = ["USE_CATALOG", "USE_SCHEMA", "CREATE_TABLE", "MODIFY", "SELECT", "CREATE_VOLUME"]
+  }
+
+  # Read-only Consumer Groups
+  dynamic "grant" {
+    for_each = each.value.reader_groups
+    content {
+      principal  = databricks_group.this[grant.value].display_name
+      privileges = ["USE_CATALOG", "USE_SCHEMA", "SELECT"]
+    }
+  }
+}

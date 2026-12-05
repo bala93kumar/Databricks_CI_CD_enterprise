@@ -1,0 +1,5 @@
+# Four-Eyes Governance: All infrastructure, config, and workflow PRs require Manager approval
+*                   @platform-managers
+/platform_config/   @platform-managers
+/terraform/         @platform-managers
+/.github/workflows/ @platform-managers

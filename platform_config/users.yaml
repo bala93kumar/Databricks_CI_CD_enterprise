@@ -1,0 +1,26 @@
+# ==============================================================================
+# Declarative User Onboarding
+# ==============================================================================
+# Managed via PRs (human or IssueOps form) + Entra ID SCIM 2.0 readiness.
+# ==============================================================================
+
+users:
+  - email: "admin.platform@example.com"
+    display_name: "Platform Admin"
+    groups:
+      - platform_admins
+
+  - email: "engineer.retail@example.com"
+    display_name: "Retail Data Engineer"
+    groups:
+      - data_engineers
+
+  - email: "ml.lead@example.com"
+    display_name: "ML Lead"
+    groups:
+      - ml_engineers
+
+  - email: "analyst.viewer@example.com"
+    display_name: "Business Analyst"
+    groups:
+      - app_viewers

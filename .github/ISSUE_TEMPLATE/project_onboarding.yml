@@ -1,0 +1,28 @@
+name: "New Project Onboarding (Project-in-a-Box)"
+description: "Provision a new domain catalog (bronze/silver/gold), pipeline SP, Key Vault scope, and Repo 2 starter"
+title: "[Project Onboarding]: "
+labels: ["onboarding", "project"]
+body:
+  - type: input
+    id: project_key
+    attributes:
+      label: Project / Domain Key (lowercase, no spaces)
+      placeholder: "marketing"
+    validations:
+      required: true
+  - type: input
+    id: description
+    attributes:
+      label: Domain Description
+      placeholder: "Marketing attribution & campaign lakehouse domain"
+    validations:
+      required: true
+  - type: dropdown
+    id: owner_group
+    attributes:
+      label: Owning Engineering Group
+      options:
+        - data_engineers
+        - ml_engineers
+    validations:
+      required: true

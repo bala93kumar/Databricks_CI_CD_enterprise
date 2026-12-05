@@ -1,0 +1,36 @@
+name: Auto-Generate Platform Inventory Docs
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ["platform_config/**"]
+  push:
+    branches: [main]
+    paths: ["platform_config/**"]
+
+permissions:
+  contents: write
+
+jobs:
+  generate_docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install PyYAML
+        run: pip install pyyaml
+
+      - name: Generate docs/PLATFORM_INVENTORY.md
+        run: python scripts/generate_inventory.py
+
+      - name: Commit updated inventory on main
+        if: github.event_name == 'push'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/PLATFORM_INVENTORY.md
+          git diff --cached --quiet || (git commit -m "docs: update PLATFORM_INVENTORY.md [skip ci]" && git push)

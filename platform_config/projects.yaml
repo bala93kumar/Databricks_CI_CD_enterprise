@@ -1,0 +1,41 @@
+# ==============================================================================
+# Domain Projects ("Project-in-a-Box")
+# ==============================================================================
+# Adding 1 project entry provisions:
+#   1. Unity Catalog domain catalog + medallion schemas (bronze, silver, gold)
+#      - No _dev/_prod suffixes so SQL/PySpark is 100% portable across workspaces
+#   2. Workspace catalog binding
+#   3. Least-privilege <project>-pipeline-sp Service Principal
+#   4. Key Vault secret scope + ACLs scoped to project groups & SP
+#   5. Group-based UC grants
+# ==============================================================================
+
+projects:
+  retail:
+    description: "Retail customer & order lakehouse domain"
+    owner_group: data_engineers
+    reader_groups:
+      - app_viewers
+      - ml_engineers
+    catalog_name: retail
+    schemas:
+      - bronze
+      - silver
+      - gold
+    pipeline_sp_name: "sp-retail-pipeline"
+    secret_scope_name: "retail-kv-scope"
+    repo2_url: "https://github.com/example-org/retail-databricks-pipeline"
+
+  finance:
+    description: "Finance ledger & regulatory reporting domain"
+    owner_group: data_engineers
+    reader_groups:
+      - app_viewers
+    catalog_name: finance
+    schemas:
+      - bronze
+      - silver
+      - gold
+    pipeline_sp_name: "sp-finance-pipeline"
+    secret_scope_name: "finance-kv-scope"
+    repo2_url: "https://github.com/example-org/finance-databricks-pipeline"

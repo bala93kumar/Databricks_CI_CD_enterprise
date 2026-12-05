@@ -1,0 +1,30 @@
+name: "User Onboarding Request"
+description: "Request access to Databricks environments and RBAC groups (auto-opens PR to users.yaml)"
+title: "[User Onboarding]: "
+labels: ["onboarding", "user"]
+body:
+  - type: input
+    id: email
+    attributes:
+      label: Corporate Email
+      placeholder: "jane.doe@example.com"
+    validations:
+      required: true
+  - type: input
+    id: display_name
+    attributes:
+      label: Display Name
+      placeholder: "Jane Doe"
+    validations:
+      required: true
+  - type: dropdown
+    id: group
+    attributes:
+      label: RBAC Group
+      options:
+        - data_engineers
+        - ml_engineers
+        - app_viewers
+        - platform_admins
+    validations:
+      required: true
