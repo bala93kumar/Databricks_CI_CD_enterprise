@@ -24,26 +24,44 @@ locals {
 }
 
 # ==============================================================================
-# 1. Workspace Groups & Entitlements (Group-Based RBAC)
+# 1. Account-Level Groups (Required for Unity Catalog Grants) + Workspace Sync
 # ==============================================================================
 resource "databricks_group" "this" {
+  provider     = databricks.account
+  for_each     = var.groups
+  display_name = each.key
+}
+
+resource "databricks_mws_permission_assignment" "group_workspace" {
+  provider     = databricks.account
+  for_each     = var.groups
+  workspace_id = var.workspace_id
+  principal_id = databricks_group.this[each.key].id
+  permissions  = [each.key == "platform_admins" ? "ADMIN" : "USER"]
+}
+
+resource "databricks_entitlements" "group" {
   for_each              = var.groups
-  display_name          = each.key
+  group_id              = databricks_group.this[each.key].id
   workspace_access      = try(each.value.entitlements.workspace_access, true)
   allow_cluster_create  = try(each.value.entitlements.allow_cluster_create, false)
   databricks_sql_access = try(each.value.entitlements.databricks_sql_access, true)
+
+  depends_on = [databricks_mws_permission_assignment.group_workspace]
 }
 
 # ==============================================================================
-# 2. Users & Group Memberships
+# 2. Account-Level Users & Group Memberships
 # ==============================================================================
 resource "databricks_user" "this" {
+  provider     = databricks.account
   for_each     = { for u in var.users : u.email => u }
   user_name    = each.value.email
   display_name = each.value.display_name
 }
 
 resource "databricks_group_member" "this" {
+  provider  = databricks.account
   for_each  = { for p in local.user_group_pairs : p.key => p }
   group_id  = databricks_group.this[each.value.group].id
   member_id = databricks_user.this[each.value.email].id

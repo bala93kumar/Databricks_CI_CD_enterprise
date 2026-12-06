@@ -62,6 +62,10 @@ module "security" {
 # 3. Governance: Groups, Users, Medallion Catalogs & Schemas, UC Grants
 module "governance" {
   source = "./modules/governance"
+  providers = {
+    databricks         = databricks
+    databricks.account = databricks.account
+  }
 
   environment         = var.environment
   location            = local.env_config.location
