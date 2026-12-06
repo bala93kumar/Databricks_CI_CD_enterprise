@@ -63,13 +63,14 @@ module "security" {
 module "governance" {
   source = "./modules/governance"
 
-  environment     = var.environment
-  workspace_id    = module.networking.databricks_workspace_numeric_id
-  metastore_id    = var.metastore_id
-  groups          = local.groups_config
-  users           = local.users_config
-  projects        = local.projects_config
-  pipeline_sp_ids = module.security.pipeline_sp_application_ids
+  environment        = var.environment
+  workspace_id       = module.networking.databricks_workspace_numeric_id
+  metastore_id       = var.metastore_id
+  groups             = local.groups_config
+  users              = local.users_config
+  projects           = local.projects_config
+  pipeline_sp_ids    = module.security.pipeline_sp_application_ids
+  secret_scope_names = module.security.secret_scope_names
 
   depends_on = [module.networking, module.security]
 }
