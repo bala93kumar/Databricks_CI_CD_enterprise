@@ -24,25 +24,39 @@ locals {
 }
 
 # ==============================================================================
-# 1. Account-Level Groups (Required for Unity Catalog Grants) + Workspace Sync
+# 1. Account-Level Groups (Created in dev, Looked Up in prod) + Workspace Sync
 # ==============================================================================
 resource "databricks_group" "this" {
   provider     = databricks.account
-  for_each     = var.groups
+  for_each     = var.environment == "dev" ? var.groups : {}
   display_name = each.key
+}
+
+data "databricks_group" "existing" {
+  provider     = databricks.account
+  for_each     = var.environment == "prod" ? var.groups : {}
+  display_name = each.key
+}
+
+locals {
+  group_ids = {
+    for k, _ in var.groups : k => (
+      var.environment == "dev" ? databricks_group.this[k].id : data.databricks_group.existing[k].id
+    )
+  }
 }
 
 resource "databricks_mws_permission_assignment" "group_workspace" {
   provider     = databricks.account
   for_each     = var.groups
   workspace_id = var.workspace_id
-  principal_id = databricks_group.this[each.key].id
+  principal_id = local.group_ids[each.key]
   permissions  = [each.key == "platform_admins" ? "ADMIN" : "USER"]
 }
 
 resource "databricks_entitlements" "group" {
   for_each              = var.groups
-  group_id              = databricks_group.this[each.key].id
+  group_id              = local.group_ids[each.key]
   workspace_access      = try(each.value.entitlements.workspace_access, true)
   allow_cluster_create  = try(each.value.entitlements.allow_cluster_create, false)
   databricks_sql_access = try(each.value.entitlements.databricks_sql_access, true)
@@ -51,18 +65,18 @@ resource "databricks_entitlements" "group" {
 }
 
 # ==============================================================================
-# 2. Account-Level Users & Group Memberships
+# 2. Account-Level Users & Group Memberships (Managed Once in dev)
 # ==============================================================================
 resource "databricks_user" "this" {
   provider     = databricks.account
-  for_each     = { for u in var.users : u.email => u }
+  for_each     = var.environment == "dev" ? { for u in var.users : u.email => u } : {}
   user_name    = each.value.email
   display_name = each.value.display_name
 }
 
 resource "databricks_group_member" "this" {
   provider  = databricks.account
-  for_each  = { for p in local.user_group_pairs : p.key => p }
+  for_each  = var.environment == "dev" ? { for p in local.user_group_pairs : p.key => p } : {}
   group_id  = databricks_group.this[each.value.group].id
   member_id = databricks_user.this[each.value.email].id
 }
@@ -170,7 +184,7 @@ resource "databricks_grants" "catalog_grants" {
 
   # Owning Engineering Group
   grant {
-    principal  = databricks_group.this[each.value.owner_group].display_name
+    principal  = each.value.owner_group
     privileges = ["USE_CATALOG", "CREATE_SCHEMA", "USE_SCHEMA", "CREATE_TABLE", "MODIFY", "SELECT"]
   }
 
@@ -184,25 +198,31 @@ resource "databricks_grants" "catalog_grants" {
   dynamic "grant" {
     for_each = each.value.reader_groups
     content {
-      principal  = databricks_group.this[grant.value].display_name
+      principal  = grant.value
       privileges = ["USE_CATALOG", "USE_SCHEMA", "SELECT"]
     }
   }
+
+  depends_on = [databricks_mws_permission_assignment.group_workspace]
 }
 
 # ==============================================================================
-# 4. Secret Scope ACLs (Applied AFTER Groups Exist)
+# 4. Secret Scope ACLs (Applied AFTER Groups Exist in Workspace)
 # ==============================================================================
 resource "databricks_secret_acl" "owner_read" {
   for_each   = var.projects
   scope      = var.secret_scope_names[each.key]
-  principal  = databricks_group.this[each.value.owner_group].display_name
+  principal  = each.value.owner_group
   permission = "READ"
+
+  depends_on = [databricks_mws_permission_assignment.group_workspace]
 }
 
 resource "databricks_secret_acl" "admin_manage" {
   for_each   = var.projects
   scope      = var.secret_scope_names[each.key]
-  principal  = databricks_group.this["platform_admins"].display_name
+  principal  = "platform_admins"
   permission = "MANAGE"
+
+  depends_on = [databricks_mws_permission_assignment.group_workspace]
 }
