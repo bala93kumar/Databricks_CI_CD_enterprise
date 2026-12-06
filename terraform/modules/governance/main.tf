@@ -50,8 +50,14 @@ resource "databricks_group_member" "this" {
 }
 
 # ==============================================================================
-# 3. Unity Catalog Domain Catalogs, Medallion Schemas & Group Grants
+# 3. Unity Catalog Metastore Assignment, Domain Catalogs & Medallion Schemas
 # ==============================================================================
+resource "databricks_metastore_assignment" "this" {
+  count        = var.metastore_id != "" ? 1 : 0
+  workspace_id = var.workspace_id
+  metastore_id = var.metastore_id
+}
+
 # Since dev and prod share 1 regional Metastore (eastus), each environment gets
 # its own isolated catalog (<domain>_dev / <domain>_prod) bound ONLY to its workspace.
 resource "databricks_catalog" "project" {
@@ -59,6 +65,8 @@ resource "databricks_catalog" "project" {
   name           = "${each.value.catalog_name}_${var.environment}"
   comment        = "${each.value.description} (${var.environment})"
   isolation_mode = "ISOLATED"
+
+  depends_on = [databricks_metastore_assignment.this]
 }
 
 resource "databricks_workspace_binding" "project" {
