@@ -57,17 +57,3 @@ resource "databricks_secret_scope" "project" {
     dns_name    = azurerm_key_vault.this.vault_uri
   }
 }
-
-resource "databricks_secret_acl" "owner_read" {
-  for_each   = var.projects
-  scope      = databricks_secret_scope.project[each.key].name
-  principal  = each.value.owner_group
-  permission = "READ"
-}
-
-resource "databricks_secret_acl" "admin_manage" {
-  for_each   = var.projects
-  scope      = databricks_secret_scope.project[each.key].name
-  principal  = "platform_admins"
-  permission = "MANAGE"
-}

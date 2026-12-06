@@ -107,3 +107,20 @@ resource "databricks_grants" "catalog_grants" {
     }
   }
 }
+
+# ==============================================================================
+# 4. Secret Scope ACLs (Applied AFTER Groups Exist)
+# ==============================================================================
+resource "databricks_secret_acl" "owner_read" {
+  for_each   = var.projects
+  scope      = var.secret_scope_names[each.key]
+  principal  = databricks_group.this[each.value.owner_group].display_name
+  permission = "READ"
+}
+
+resource "databricks_secret_acl" "admin_manage" {
+  for_each   = var.projects
+  scope      = var.secret_scope_names[each.key]
+  principal  = databricks_group.this["platform_admins"].display_name
+  permission = "MANAGE"
+}
