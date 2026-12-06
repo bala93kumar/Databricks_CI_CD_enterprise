@@ -50,12 +50,75 @@ resource "databricks_group_member" "this" {
 }
 
 # ==============================================================================
-# 3. Unity Catalog Metastore Assignment, Domain Catalogs & Medallion Schemas
+# 3. Unity Catalog Storage (ADLS Gen2 + Access Connector + External Location)
+# ==============================================================================
+resource "azurerm_storage_account" "uc" {
+  count                         = var.metastore_id != "" ? 1 : 0
+  name                          = "stdbxuc${var.environment}${substr(md5(var.resource_group_name), 0, 6)}"
+  resource_group_name           = var.resource_group_name
+  location                      = var.location
+  account_tier                  = "Standard"
+  account_replication_type      = "LRS"
+  account_kind                  = "StorageV2"
+  is_hns_enabled                = true
+  public_network_access_enabled = !var.enable_private_link
+  tags                          = var.tags
+}
+
+resource "azurerm_storage_container" "uc" {
+  count                 = var.metastore_id != "" ? 1 : 0
+  name                  = "unity-catalog"
+  storage_account_id    = azurerm_storage_account.uc[0].id
+  container_access_type = "private"
+}
+
+resource "azurerm_databricks_access_connector" "uc" {
+  count               = var.metastore_id != "" ? 1 : 0
+  name                = "ac-dbx-uc-${var.environment}"
+  resource_group_name = var.resource_group_name
+  location            = var.location
+
+  identity {
+    type = "SystemAssigned"
+  }
+
+  tags = var.tags
+}
+
+resource "azurerm_role_assignment" "uc_storage" {
+  count                = var.metastore_id != "" ? 1 : 0
+  scope                = azurerm_storage_account.uc[0].id
+  role_definition_name = "Storage Blob Data Contributor"
+  principal_id         = azurerm_databricks_access_connector.uc[0].identity[0].principal_id
+}
+
+# ==============================================================================
+# 4. Unity Catalog Metastore Assignment, Domain Catalogs & Medallion Schemas
 # ==============================================================================
 resource "databricks_metastore_assignment" "this" {
   count        = var.metastore_id != "" ? 1 : 0
   workspace_id = var.workspace_id
   metastore_id = var.metastore_id
+}
+
+resource "databricks_storage_credential" "uc" {
+  count = var.metastore_id != "" ? 1 : 0
+  name  = "sc-uc-${var.environment}"
+
+  azure_managed_identity {
+    access_connector_id = azurerm_databricks_access_connector.uc[0].id
+  }
+
+  depends_on = [databricks_metastore_assignment.this, azurerm_role_assignment.uc_storage]
+}
+
+resource "databricks_external_location" "uc" {
+  count           = var.metastore_id != "" ? 1 : 0
+  name            = "ext-uc-${var.environment}"
+  url             = "abfss://unity-catalog@${azurerm_storage_account.uc[0].name}.dfs.core.windows.net/"
+  credential_name = databricks_storage_credential.uc[0].id
+
+  depends_on = [databricks_storage_credential.uc]
 }
 
 # Since dev and prod share 1 regional Metastore (eastus), each environment gets
@@ -64,9 +127,10 @@ resource "databricks_catalog" "project" {
   for_each       = var.metastore_id != "" ? var.projects : {}
   name           = "${each.value.catalog_name}_${var.environment}"
   comment        = "${each.value.description} (${var.environment})"
+  storage_root   = "abfss://unity-catalog@${azurerm_storage_account.uc[0].name}.dfs.core.windows.net/${each.key}_${var.environment}"
   isolation_mode = "ISOLATED"
 
-  depends_on = [databricks_metastore_assignment.this]
+  depends_on = [databricks_external_location.uc]
 }
 
 resource "databricks_workspace_binding" "project" {

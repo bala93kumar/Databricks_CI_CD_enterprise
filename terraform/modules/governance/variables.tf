@@ -1,4 +1,14 @@
 variable "environment" { type = string }
+variable "location" { type = string }
+variable "resource_group_name" { type = string }
+variable "enable_private_link" {
+  type    = bool
+  default = false
+}
+variable "tags" {
+  type    = map(string)
+  default = {}
+}
 variable "workspace_id" { type = string }
 variable "metastore_id" {
   type    = string
