@@ -29,6 +29,8 @@
 
 | Display Name | Email | Groups |
 | :--- | :--- | :--- |
+| Balakumar Seetharaman | `balakumar.seetharaman@outlook.com` | `platform_admins`, `data_engineers` |
+| dbx_admin | `dbxadmin@balakumarseetharamanoutlook.onmicrosoft.com` | `platform_admins`, `data_engineers` |
 | Platform Admin | `admin.platform@example.com` | `platform_admins` |
 | Retail Data Engineer | `engineer.retail@example.com` | `data_engineers` |
 | ML Lead | `ml.lead@example.com` | `ml_engineers` |
