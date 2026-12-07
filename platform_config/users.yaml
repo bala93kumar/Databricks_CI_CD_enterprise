@@ -5,6 +5,18 @@
 # ==============================================================================
 
 users:
+  - email: "balakumar.seetharaman@outlook.com"
+    display_name: "Balakumar Seetharaman"
+    groups:
+      - platform_admins
+      - data_engineers
+
+  - email: "dbxadmin@balakumarseetharamanoutlook.onmicrosoft.com"
+    display_name: "dbx_admin"
+    groups:
+      - platform_admins
+      - data_engineers
+
   - email: "admin.platform@example.com"
     display_name: "Platform Admin"
     groups:

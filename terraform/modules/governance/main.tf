@@ -72,6 +72,7 @@ resource "databricks_user" "this" {
   for_each     = var.environment == "dev" ? { for u in var.users : u.email => u } : {}
   user_name    = each.value.email
   display_name = each.value.display_name
+  force        = true
 }
 
 resource "databricks_group_member" "this" {
