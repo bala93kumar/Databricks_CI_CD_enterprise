@@ -29,13 +29,13 @@ resource "databricks_grants" "model_grants" {
 }
 
 resource "databricks_app" "this" {
-  for_each    = { for a in var.databricks_apps : a.name => a if contains(a.environments, var.environment) }
+  for_each    = { for a in var.databricks_apps : a.name => a if var.enable_databricks_apps && contains(a.environments, var.environment) }
   name        = each.value.name
   description = each.value.description
 }
 
 resource "databricks_permissions" "app_viewers" {
-  for_each = { for a in var.databricks_apps : a.name => a if contains(a.environments, var.environment) }
+  for_each = { for a in var.databricks_apps : a.name => a if var.enable_databricks_apps && contains(a.environments, var.environment) }
   app_name = databricks_app.this[each.key].name
 
   dynamic "access_control" {

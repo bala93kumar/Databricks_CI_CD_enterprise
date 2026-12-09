@@ -88,6 +88,7 @@ module "ml_apps" {
   source = "./modules/ml_apps"
 
   environment             = var.environment
+  enable_databricks_apps  = try(local.env_config.enable_databricks_apps, false)
   ml_models               = local.ml_apps_config.ml_models
   model_serving_endpoints = local.ml_apps_config.model_serving_endpoints
   databricks_apps         = local.ml_apps_config.databricks_apps

@@ -34,6 +34,7 @@ environments:
 
     # --- Observability & Budget ---
     enable_prometheus_grafana: false    # true = On-demand ACI Prometheus + Grafana stack
+    enable_databricks_apps: false       # true = Deploy Databricks Apps (bills Serverless while running)
     monthly_budget_usd: 25
     budget_alert_emails:
       - platform-admins@example.com
@@ -61,6 +62,7 @@ environments:
 
     # --- Observability & Budget ---
     enable_prometheus_grafana: false
+    enable_databricks_apps: false       # Keep false for 0 INR standby; flip true for Apps demo
     monthly_budget_usd: 50
     budget_alert_emails:
       - platform-admins@example.com
