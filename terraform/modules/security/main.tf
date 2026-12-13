@@ -42,9 +42,12 @@ resource "azuread_service_principal" "pipeline_sp" {
 }
 
 resource "databricks_service_principal" "pipeline_sp" {
-  for_each       = var.projects
-  application_id = azuread_application.pipeline_sp[each.key].client_id
-  display_name   = "${each.value.pipeline_sp_name}-${var.environment}"
+  for_each              = var.projects
+  application_id        = azuread_application.pipeline_sp[each.key].client_id
+  display_name          = "${each.value.pipeline_sp_name}-${var.environment}"
+  workspace_access      = true
+  databricks_sql_access = true
+  allow_cluster_create  = false
 }
 
 # Key Vault-backed Databricks Secret Scope per Project
